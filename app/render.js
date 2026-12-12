@@ -32,7 +32,7 @@ const count=(d,size)=>Math.floor((d+g+.00001)/(size+g))
 let cols=l.cols||Math.max(1,count(aw,l.w)),rows=l.rows||Math.max(1,count(ah,l.h))
 if(l.scale&&!l.cols&&!l.rows&&!count(aw,l.w))rows=1
 const k=Math.min((aw+g-cols*g)/cols/l.w,(ah+g-rows*g)/rows/l.h)
-if(k<=0||(!l.scale&&k<.99999))throw Error('用紙に収まりません。余白・行列数・カード寸法を小さくするか「用紙に合わせる」を選んでください。')
+if(k<=0||(l.scale&&k*Math.min(l.w,l.h)<5)||(!l.scale&&k<.99999))throw Error('用紙に収まりません。余白・行列数・カード寸法を小さくするか「用紙に合わせる」を選んでください。')
 const w=l.w*(l.scale?k:1),h=l.h*(l.scale?k:1),pages=[[]]
 cards.forEach((card,i)=>{
 let page=pages.at(-1)

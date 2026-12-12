@@ -21,8 +21,8 @@ if(!db)throw Error()
 await transaction(db,data)
 if(n===revision){problem='';status();if($('#status'))$('#status').textContent='保存済み'}
 return true
-}catch{
-problem='保存できません。空き容量とブラウザ設定を確認してください。再読込前にJSONを保存してください。'
+}catch(e){
+problem=e.message==='conflict'?'別のタブで変更されています。このタブの変更は未保存です。JSONを保存してから再読み込みしてください。':'保存できません。空き容量とブラウザ設定を確認してください。再読込前にJSONを保存してください。'
 status();if($('#status'))$('#status').textContent='未保存'
 return false
 }}
@@ -35,6 +35,7 @@ $('#modalTitle').tabIndex=-1;$('#modalTitle').focus()
 }
 function exit(){dlg.close();dlg.innerHTML='';pending=null;images=[];activeClip=null}
 function go(to){
+lastInput=null;library=[];picked.clear();filter=null;outputPlan=null;
 exit();page=to;p=null;history=[];future=[]
 site.innerHTML=header(to)+'<main class="wrap" tabindex="-1"></main>'
 if(to==='home')$('main').innerHTML=home()
@@ -92,6 +93,13 @@ change(()=>{
 p.cards.splice(p.cards.indexOf(current())+1,0,...items);selected=[items[0].id];multi=false;tab=0})
 reveal()
 }
+function filled(a){return !!(a.src||a.text||a.sub||a.ruby||a.note||a.time||a.symbol||a.duration)}
+function addSet(items){
+if(!filled(current())&&selected.length===1&&p.cards.length+items.length<=501){
+change(()=>{p.cards.splice(p.cards.indexOf(current()),1,...items);selected=[items[0].id];multi=false;tab=0})
+reveal()
+}else insert(items)
+}
 function reveal(){
 const el=$('.rail').querySelectorAll('.card')[p.cards.indexOf(current())]
 if(el)el.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -102,7 +110,8 @@ for(const k of styleKeys)a[k]=current()[k]
 if(p.type===2)a.num=String(p.cards.length+1)
 return a}
 const styleKeys=['mode','position','ratio','size','font','bold','align','space','leading','pad','border',...Object.keys(theme('シンプル'))]
-document.addEventListener('focusout',e=>{if(lastInput===e.target)lastInput=null})
+window.addEventListener('beforeunload',e=>{if(problem||$('#status')?.textContent==='保存中…'){e.preventDefault();e.returnValue=true}})
+document.addEventListener('focusout' ,e=>{if(lastInput===e.target)lastInput=null})
 function onInput(e){
 const el=e.target,k=el.dataset.field
 if(el.id==='query'||el.id==='category'){filter();return}
@@ -181,7 +190,7 @@ style.textContent='@page { size:'+w+'mm '+h+'mm; margin:0 } #output canvas{width
 }
 async function preview(index=0){
 const plan=impose(p);outputPlan=plan;previewIndex=index
-modal('印刷プレビュー',`<div class="row">${b('print','印刷・PDF保存','print','primary')}${b('test','100 mm テスト')}${b('one','カードPNG')}${b('png','ページPNG')}${plan.pages.length>1?b('whole','全ページPNG'):''}${b('projectJson','JSON保存')}</div><p class="info">実寸は印刷設定で倍率100%、余白なし、ヘッダー・フッターなし。プリンターの印刷可能範囲を確認してください。PDFは印刷先で選びます。</p>
+modal('印刷プレビュー',`<div class="row">${b('print','印刷・PDF保存','print','primary')}${b('layout','用紙・配置','edit')}${b('test','100 mm テスト')}${b('one','カードPNG')}${b('png','ページPNG')}${plan.pages.length>1?b('whole','全ページPNG'):''}${b('projectJson','JSON保存')}</div><p class="info">実寸は印刷設定で倍率100%、余白なし、ヘッダー・フッターなし。プリンターの印刷可能範囲を確認してください。PDFは印刷先で選びます。</p>
 <div class="row split"><small>${plan.W} × ${plan.H} mm　カード ${+plan.w.toFixed(2)} × ${+plan.h.toFixed(2)} mm</small><div class="row">${tool('prev','前ページ','back',!index)}${index+1} / ${plan.pages.length}${tool('next','次ページ','next',index===plan.pages.length-1)}</div></div><div class="preview"><canvas aria-label="用紙のプレビュー"></canvas></div>`,'preview')
 await sheet($('.preview canvas'),p,plan,index,Math.min(6,1300/plan.W))
 }
@@ -219,7 +228,10 @@ if(!files.length)return
 try{
 if(files.length>40)throw Error('一度に40点まで選択してください。')
 const items=[]
+const target=p,location=page
 for(const f of files)items.push({src:await readImage(f),id:id(),category:'ユーザー素材',tags:'',name:f.name.replace(/\.[^.]+$/,'').slice(0,120)})
+if(target!==p||location!==page)throw Error('元の画面で選び直してください。')
+if(photoMode&&p&&p.cards.length+items.length-1>500)throw Error('カードは500枚以内にしてください。')
 state.assets.unshift(...items)
 if(photoMode&&p){
 remember(items[0]);replace(items[0]);if(items.length>1)insert(items.slice(1).map(m=>({...newCard(),src:m.src,alt:m.name,text:m.name})))
@@ -230,6 +242,7 @@ notify(items.length+'点を素材に登録しました')
 $('#json').onchange=async e=>{
 const file=e.target.files[0];e.target.value=''
 if(!file)return
+const before=revision
 try{
 if(file.size>150000000)throw Error('150MB以下のJSONを選択してください。')
 const data=JSON.parse(await file.text())
@@ -241,6 +254,7 @@ for(const a of data.projects)imported.projects.push({...copy(a),cards:a.cards.ma
 imported.clips.push(...data.clips.map(copy))
 for(const k of ['favorites','recent'])imported[k]=[...new Set([...state[k],...data[k].map(v=>map.get(v)||v).filter(v=>materials.some(m=>m.name===v)||mapHasValue(map,v))])]
 if(!confirm('教材 '+data.projects.length+' 件、素材 '+data.assets.length+' 点、登録カード '+data.clips.length+' 枚を追加しますか？ 既存データは残ります。'))return
+if(before!==revision)throw Error('編集中')
 if(await save(imported)){state=imported;go(data.projects.length?'saved':'library');notify('読み込みました')}
 }catch(e){fail('読み込めません。工房のJSONと画像の形式を確認してください。既存データは変更していません。')}
 }
@@ -269,13 +283,13 @@ const v=p.cards[i].id
 if(!multi)selected=[v]
 else if(!selected.includes(v))selected.push(v)
 else if(selected.length>1)selected=selected.filter(n=>n!==v)
-rail();settings();update();break}
-case 'many':multi=!multi;if(!multi)selected=[selected.at(-1)];rail();settings();break
+rail();settings();update();$('[data-act="pick:'+i+'"]').focus({preventScroll:true});break}
+case 'many' :multi=!multi;if(!multi)selected=[selected.at(-1)];rail();settings();break
 case 'all':selected=p.cards.map(a=>a.id);rail();settings();update();break
-case 'tab':tab=i;settings();break
+case 'tab':tab=i;settings();$('[data-act="tab:'+i+'"]').focus({preventScroll:true});break
 case 'add':insert([newCard()]);break
 case 'batch':modal('文字を一括追加','<label>1行に1枚ずつ入力<textarea rows="8" id="lines"></textarea></label><br>'+b('insertLines','追加する','add','primary'));break
-case 'insertLines':{const lines=$('#lines').value.split('\n').filter(x=>x.trim());if(!lines.length||lines.some(l=>l.length>500))throw Error('1行につき1〜500文字で入力してください。');insert(lines.map(text=>({...newCard(),text})));exit();break}
+case 'insertLines':{const lines=$('#lines').value.split('\n').filter(x=>x.trim());if(!lines.length||lines.some(l=>l.length>500))throw Error('1行につき1〜500文字で入力してください。');addSet(lines.map(text=>({...newCard(),text})));exit();break}
 case 'clone':insert(chosen().map(copy));break
 case 'delete':if(selected.length<p.cards.length){change(()=>{let j=p.cards.indexOf(current());p.cards=p.cards.filter(a=>!selected.includes(a.id));selected=[p.cards[Math.min(j,p.cards.length-1)].id];multi=false})}break
 case 'earlier':case 'later':change(()=>{
@@ -290,7 +304,7 @@ case 'choose':showLibrary(true);break
 case 'photo':case 'upload':photoMode=k==='photo';$('#photos').click();break
 case 'fav':{const v=key(m);state.favorites=state.favorites.includes(v)?state.favorites.filter(x=>x!==v):[v,...state.favorites];save();filter();break}
 case 'mark':picked.has(i)?picked.delete(i):picked.add(i);filter();break
-case 'addPicked':insert([...picked].map(n=>{const mat=library[n];remember(mat);return {...newCard(),src:mat.src,text:mat.name,alt:mat.name}}));exit();break
+case 'addPicked':addSet([...picked].map(n=>{const mat=library[n];remember(mat);return {...newCard(),src:mat.src,text:mat.name,alt:mat.name}}));exit();break
 case 'use':remember(m);if(choosing){exit();replace(m)}else{let next=make(0);next.name=m.name.slice(0,120);Object.assign(next.cards[0],{text:m.name,alt:m.name,src:m.src});openProject(next,true)}break
 case 'modify':{
 const name=prompt('素材名',m.name);if(!name)break
@@ -300,15 +314,16 @@ Object.assign(m,{name:name.slice(0,120),category:cat.slice(0,100),tags:tags.slic
 case 'drop':if(confirm('素材を削除しますか？ 配置済みの画像は残ります。')){state.assets=state.assets.filter(a=>a!==m);for(const f of ['favorites','recent'])state[f]=state[f].filter(x=>x!==m.id);save();showLibrary(choosing)}break
 case 'clip':state.clips.unshift(...chosen().map(copy));save();notify('カードを登録しました');break
 case 'clips':clips();break
-case 'reuse':if(p)insert([copy(state.clips[i])]);else{const doc=make(0);doc.cards=[copy(state.clips[i])];openProject(doc,true)}exit();break
+case 'reuse':if(p)addSet([copy(state.clips[i])]);else{const doc=make(0);doc.cards=[copy(state.clips[i])];openProject(doc,true)}exit();break
 case 'delclip':if(confirm('登録カードを削除しますか？')){state.clips.splice(i,1);save();clips()}break
-case 'retry':if(!db)location.reload();else save();break
+case 'retry':if(!db){try{db=await openDb()}catch{fail('ブラウザの保存設定を確認してください。');break}}await save();break
 case 'import':$('#json').click();break
 case 'assetBackup':backup({...empty(),assets:state.assets},'ユーザー素材');break
 case 'backup':backup(state,'視覚教材工房バックアップ');break
 case 'projectJson':case 'export':backup({...empty(),projects:[project||p]},(project||p).name);break
 case 'download':{let blob=new Blob([JSON.stringify(pending.data)],{type:'application/json'});if(blob.size>150000000)throw Error('150MBを超えています。教材単体で書き出してください。');download(blob,pending.name+'.json');exit();break}
-case 'preview':await preview();break
+case 'preview':try{await preview()}catch(e){modal('用紙設定の確認','<p>'+esc(e.message)+'</p><br>'+b('layout','用紙・配置を調整する','edit','primary'))}break
+case 'layout':exit();tab=2;settings();$('.settings').scrollIntoView({block:'nearest'});break
 case 'next':case 'prev':await preview(previewIndex+(k==='next'?1:-1));break
 case 'one':case 'png':case 'whole':await png(k);break
 case 'print':case 'test':await printAll(k==='test');break

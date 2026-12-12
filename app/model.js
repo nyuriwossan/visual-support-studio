@@ -84,10 +84,21 @@ req.onupgradeneeded=()=>req.result.createObjectStore('studio')
 req.onerror=()=>reject(req.error)
 req.onsuccess=()=>resolve(req.result)
 })}
+// Read and compare the revision inside the same transaction as the write.
+// A stale tab must never replace another tab's newer projects.
+let epoch
 export function transaction(db,data){
 return new Promise((resolve,reject)=>{
 const tx=db.transaction('studio',data?'readwrite':'readonly'),s=tx.objectStore('studio')
-const req=data?s.put(data,'v1'):s.get('v1')
-tx.oncomplete=()=>resolve(req.result)
-tx.onabort=()=>reject(tx.error)
+const revision=s.get('epoch'),req=data?null:s.get('v1')
+let next,reason
+revision.onsuccess=()=>{
+ const previous=revision.result
+ if(!data){next=previous;return}
+ if(previous!==epoch){reason=Error('conflict');tx.abort();return}
+ next=id()
+ try{s.put(data,'v1');s.put(next,'epoch')}catch(e){reason=e;tx.abort()}
+}
+tx.oncomplete=()=>{epoch=next;resolve(req?.result)}
+tx.onabort=()=>reject(reason||tx.error)
 })}

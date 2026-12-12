@@ -142,3 +142,4 @@ nav button{font-size:12px}nav .icon{display:none}.hero{min-height:162px;padding:
 }
 @media(max-width:370px){.heroart{width:38%}.tile strong{font-size:12px}.tile small{font-size:11px}.tile{padding:5px}.art{height:80px}.subtle .icon,h2 .icon{display:none}.bar{gap:2px}.guide{font-size:12px}.tilebody{min-height:80px}.brand svg{width:30px}}
 @media print{body>*:not(#output){display:none!important}html,body,#output{display:block;background:white;margin:0;padding:0;overflow:visible!important}#output canvas{display:block;break-inside:avoid;break-after:page}#output canvas:last-child{break-after:auto}}
+[hidden]{display:none!important}
