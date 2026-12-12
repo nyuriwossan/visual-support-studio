@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     assert not p.locator('dialog').is_visible()
     print('1 keyboard, escape')
     click('library')
-    assert p.locator('.item img').count()==120
+    assert p.locator('.item img').count()==130
     assert p.evaluate('async()=>{await Promise.all([...document.images].map(i=>i.decode()));return true}')
     print('2 all builtins decoded')
     click('fav:0')

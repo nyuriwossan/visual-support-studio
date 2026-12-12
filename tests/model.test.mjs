@@ -11,9 +11,9 @@ import {
 } from "../app/model.js";
 import { impose } from "../app/render.js";
 import { materials } from "../app/art.js";
-test("120 distinct assets", () => {
-  assert.equal(materials.length, 120);
-  assert.equal(new Set(materials.map((a) => a.src)).size, 120);
+test("130 distinct assets", () => {
+  assert.equal(materials.length, 130);
+  assert.equal(new Set(materials.map((a) => a.src)).size, 130);
 });
 test("all templates have assets and validate", () => {
   const data = empty();
@@ -95,3 +95,33 @@ for (const [name, fn] of Object.entries({
     assert.throws(() => validate(d));
   });
 }
+test("elementary and middle school subjects have separate names and illustrations", () => {
+  const names = [
+    "算数",
+    "数学",
+    "図工",
+    "美術",
+    "技術",
+    "家庭科",
+    "家庭",
+    "技術・家庭",
+    "保健",
+    "保健体育",
+    "道徳",
+    "総合",
+    "学活",
+  ];
+  const assets = names.map((name) =>
+    materials.find((m) => m.category === "教科" && m.name === name),
+  );
+  assert.equal(new Set(assets.map((m) => m.src)).size, names.length);
+});
+test("middle school week prints in five columns and six rows on one A4 page", () => {
+  const index = templates.findIndex(
+    ([, name]) => name === "週間時間割（中学校）",
+  );
+  const doc = make(1, index);
+  const { pages, cols, rows } = impose(doc);
+  assert.deepEqual([pages.length, cols, rows, doc.cards.length], [1, 5, 6, 30]);
+  assert.equal(doc.cards.map((c) => c.time).join(""), "月火水木金".repeat(6));
+});

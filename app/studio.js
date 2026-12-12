@@ -510,6 +510,12 @@ function showLibrary(mode) {
           (cat === "お気に入り" && state.favorites.includes(key(m))) ||
           (cat === "最近使用" && state.recent.includes(key(m)))),
     );
+    // Put the exact name or reading first, e.g. 家庭 before 家庭科.
+    if (q && cat !== "最近使用") {
+      const exact = (m) =>
+        norm(m.name) === q || norm(m.tags).split(" ")[1] === q;
+      show.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+    }
     if (cat === "最近使用")
       show.sort(
         (a, b) => state.recent.indexOf(key(a)) - state.recent.indexOf(key(b)),

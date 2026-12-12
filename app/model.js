@@ -66,16 +66,22 @@ export const templates = [
   [1, "先に・次に", "宿題 休み時間", "先に 次に"],
   [
     1,
-    "週間時間割",
+    "週間時間割（小学校）",
     "国語 算数 理科 音楽 社会 体育 英語 家庭科 図工 自立活動",
     "月 火 水 木 金 月 火 水 木 金",
+    "",
+    "week",
   ],
   [2, "朝の身支度", "起床 着替え 食事 歯磨き かばん 登校"],
   [3, "帰りの準備", "連絡帳 宿題 筆箱 水筒 かばん"],
-  [0, "教科カード", "国語 算数 理科 社会 英語 体育 図工 音楽 自立活動"],
+  [
+    0,
+    "教科カード（小学校）",
+    "国語 算数 理科 社会 英語 体育 図工 音楽 自立活動",
+  ],
   [1, "授業の流れ", "聞く 読書 書く 発表 終了", "はじめ ① ② ③ おわり"],
   [2, "掃除の手順", "片付け 掃除 ごみ捨て 手洗い"],
-  [3, "宿題チェック", "国語 算数 英語 読書"],
+  [3, "宿題チェック（小学校）", "国語 算数 英語 読書"],
   [0, "気持ちを伝える", "手伝って 休みたい 分からない やめて はい いいえ"],
   [
     2,
@@ -85,6 +91,20 @@ export const templates = [
     "手を洗う ごはんを用意する ラップで握る 片付ける",
   ],
   [1, "予定の変更", "変更 中止 終了", "変更 中止 終了"],
+  [
+    0,
+    "教科カード（中学校）",
+    "国語 数学 英語 理科 社会 音楽 美術 保健体育 技術 家庭 道徳 総合",
+  ],
+  [
+    1,
+    "週間時間割（中学校）",
+    "国語 数学 社会 英語 理科 数学 英語 理科 国語 社会 英語 理科 国語 数学 美術 保健体育 音楽 数学 社会 英語 社会 技術 保健体育 家庭 国語 道徳 総合 音楽 総合 学活",
+    Array(6).fill("月 火 水 木 金").join(" "),
+    "",
+    "week",
+  ],
+  [3, "宿題チェック（中学校）", "国語 数学 英語 理科 社会"],
 ];
 export function card(type = 0, name = "") {
   const m = materials.find((v) => v.name === name);
@@ -121,12 +141,11 @@ export function card(type = 0, name = "") {
   };
 }
 export function make(type, index = -1) {
-  const [, name, words = "", times = "", texts = ""] = templates[index] || [
-    type,
-    types[type],
-  ];
+  const [, name, words = "", times = "", texts = "", format] = templates[
+    index
+  ] || [type, types[type]];
   const pair = index === 4,
-    week = index === 5,
+    week = format === "week",
     grid = !type || week || pair;
   const cards = words.split(" ").map((word, i) => {
     let a = card(type, word);
@@ -155,7 +174,7 @@ export function make(type, index = -1) {
       caption: "",
       rule: false,
       w: pair ? 90 : week ? 34 : type ? 180 : 60,
-      h: pair ? 96 : week ? 48 : type ? 34 : 60,
+      h: pair ? 96 : week ? (cards.length > 25 ? 40 : 48) : type ? 34 : 60,
       gap: 4,
       margin: 10,
       cols: 0,
